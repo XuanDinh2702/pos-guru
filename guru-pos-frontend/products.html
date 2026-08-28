@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GURU POS - Quản lý Sản phẩm</title>
+  <link rel="stylesheet" href="./style.css" />
+  <style>
+    .page-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .nav-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: white;
+      padding: 14px 24px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+      margin-bottom: 24px;
+    }
+
+    .nav-brand {
+      font-size: 20px;
+      font-weight: 800;
+      color: #d9571c;
+      text-decoration: none;
+    }
+
+    .nav-links a {
+      margin-left: 18px;
+      text-decoration: none;
+      color: #475569;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .nav-links a.active {
+      color: #d9571c;
+      border-bottom: 2px solid #d9571c;
+      padding-bottom: 4px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+      margin-bottom: 24px;
+    }
+
+    .flex-between {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .btn-primary {
+      background: #d9571c;
+      color: white;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .btn-primary:hover {
+      background: #c94b14;
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 12px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+    }
+
+    .btn-danger {
+      background: #ef4444;
+      color: white;
+    }
+
+    .btn-edit {
+      background: #0284c7;
+      color: white;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 16px;
+    }
+
+    th, td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    th {
+      background: #f8fafc;
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal.active {
+      display: flex;
+    }
+    .modal-content {
+      background: white;
+      border-radius: 12px;
+      width: 440px;
+      padding: 24px;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #334155;
+    }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+
+<body style="background: #f8fafc; font-family: system-ui, -apple-system, sans-serif;">
+  <div class="page-container">
+    <div class="nav-bar">
+      <a href="./pos.html" class="nav-brand">GURU POS</a>
+      <div class="nav-links">
+        <a href="./pos.html">🛍️ Máy bán hàng</a>
+        <a href="./dashboard.html">📊 Thống kê</a>
+        <a href="./orders.html">📋 Đơn hàng</a>
+        <a href="./products.html" class="active">📦 Sản phẩm</a>
+        <a href="./inventory.html">🏭 Tồn kho</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="flex-between">
+        <h2>📦 Danh sách Sản phẩm</h2>
+        <button class="btn-primary" id="btnOpenAddModal">+ Thêm sản phẩm mới</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Emoji</th>
+            <th>Tên sản phẩm</th>
+            <th>SKU</th>
+            <th>Giá bán</th>
+            <th>Tồn kho</th>
+            <th>Danh mục</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="productTable">
+          <tr><td colspan="8" style="text-align:center; padding: 20px;">Đang tải danh sách sản phẩm...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal Thêm/Sửa Sản phẩm -->
+  <div class="modal" id="productModal">
+    <div class="modal-content">
+      <h3 id="modalTitle">Thêm sản phẩm mới</h3>
+      <form id="productForm">
+        <input type="hidden" id="prodId" />
+        <div class="form-group">
+          <label>Tên sản phẩm *</label>
+          <input id="prodName" required placeholder="Nhập tên sản phẩm" />
+        </div>
+        <div class="form-group">
+          <label>Mã SKU</label>
+          <input id="prodSku" placeholder="Ví dụ: SP-001" />
+        </div>
+        <div class="form-group">
+          <label>Giá bán (VNĐ) *</label>
+          <input id="prodPrice" type="number" required placeholder="150000" />
+        </div>
+        <div class="form-group">
+          <label>Số lượng tồn kho *</label>
+          <input id="prodStock" type="number" required value="100" />
+        </div>
+        <div class="form-group">
+          <label>Emoji biểu tượng</label>
+          <input id="prodEmoji" placeholder="👕, 👖, 👟, 🎒..." value="📦" />
+        </div>
+        <div class="form-group">
+          <label>Danh mục</label>
+          <select id="prodCategory"></select>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
+          <button type="button" class="btn-sm" id="btnCloseModal">Hủy</button>
+          <button type="submit" class="btn-primary">Lưu sản phẩm</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const money = (n) => Number(n || 0).toLocaleString('vi-VN') + 'đ';
+    let categoriesList = [];
+
+    async function loadCategories() {
+      try {
+        const res = await fetch('./api/categories');
+        categoriesList = await res.json();
+        const select = document.getElementById('prodCategory');
+        select.innerHTML = categoriesList.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      } catch(e) { console.error(e); }
+    }
+
+    async function loadProducts() {
+      const tbody = document.getElementById('productTable');
+      try {
+        const res = await fetch('./api/products');
+        const products = await res.json();
+        if(!products.length) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">Chưa có sản phẩm nào.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = products.map(p => `
+          <tr>
+            <td>#${p.id}</td>
+            <td style="font-size: 20px;">${p.emoji || '📦'}</td>
+            <td><strong>${p.name}</strong></td>
+            <td><code>${p.sku || '-'}</code></td>
+            <td><b style="color: #d9571c;">${money(p.price)}</b></td>
+            <td>${p.stock}</td>
+            <td><span style="background:#e2e8f0; padding:2px 8px; border-radius:4px; font-size:12px;">${p.category || 'Khác'}</span></td>
+            <td>
+              <button class="btn-sm btn-edit" onclick="editProduct(${p.id})">Sửa</button>
+              <button class="btn-sm btn-danger" onclick="deleteProduct(${p.id})">Xóa</button>
+            </td>
+          </tr>
+        `).join('');
+      } catch(e) {
+        tbody.innerHTML = `<tr><td colspan="8" style="color:red; text-align:center;">Lỗi: ${e.message}</td></tr>`;
+      }
+    }
+
+    document.getElementById('btnOpenAddModal').addEventListener('click', () => {
+      document.getElementById('prodId').value = '';
+      document.getElementById('modalTitle').textContent = 'Thêm sản phẩm mới';
+      document.getElementById('productForm').reset();
+      document.getElementById('productModal').classList.add('active');
+    });
+
+    document.getElementById('btnCloseModal').addEventListener('click', () => {
+      document.getElementById('productModal').classList.remove('active');
+    });
+
+    async function editProduct(id) {
+      const res = await fetch(`./api/products/${id}`);
+      const p = await res.json();
+      document.getElementById('prodId').value = p.id;
+      document.getElementById('prodName').value = p.name;
+      document.getElementById('prodSku').value = p.sku || '';
+      document.getElementById('prodPrice').value = p.price;
+      document.getElementById('prodStock').value = p.stock;
+      document.getElementById('prodEmoji').value = p.emoji || '📦';
+      if (p.categoryId) document.getElementById('prodCategory').value = p.categoryId;
+      document.getElementById('modalTitle').textContent = 'Chỉnh sửa sản phẩm #' + id;
+      document.getElementById('productModal').classList.add('active');
+    }
+
+    async function deleteProduct(id) {
+      if(!confirm('Bạn có chắc chắn muốn xóa sản phẩm này?')) return;
+      await fetch(`./api/products/${id}`, { method: 'DELETE' });
+      loadProducts();
+    }
+
+    document.getElementById('productForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('prodId').value;
+      const data = {
+        name: document.getElementById('prodName').value,
+        sku: document.getElementById('prodSku').value || undefined,
+        price: Number(document.getElementById('prodPrice').value),
+        stock: Number(document.getElementById('prodStock').value),
+        emoji: document.getElementById('prodEmoji').value,
+        categoryId: Number(document.getElementById('prodCategory').value) || undefined,
+      };
+
+      const url = id ? `./api/products/${id}` : './api/products';
+      const method = id ? 'PUT' : 'POST';
+
+      await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+
+      document.getElementById('productModal').classList.remove('active');
+      loadProducts();
+    });
+
+    loadCategories();
+    loadProducts();
+  </script>
+</body>
+
+</html>

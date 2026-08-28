@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GURU POS - Lịch sử đơn hàng</title>
+  <link rel="stylesheet" href="./style.css" />
+  <style>
+    .page-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .nav-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: white;
+      padding: 14px 24px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+      margin-bottom: 24px;
+    }
+
+    .nav-brand {
+      font-size: 20px;
+      font-weight: 800;
+      color: #d9571c;
+      text-decoration: none;
+    }
+
+    .nav-links a {
+      margin-left: 18px;
+      text-decoration: none;
+      color: #475569;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .nav-links a.active {
+      color: #d9571c;
+      border-bottom: 2px solid #d9571c;
+      padding-bottom: 4px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    }
+
+    .orders-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 16px;
+    }
+    .orders-table th, .orders-table td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .orders-table th {
+      background: #f8fafc;
+      font-weight: 600;
+      color: #475569;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: bold;
+      background: #dcfce7;
+      color: #15803d;
+    }
+    .order-items-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13px;
+      color: #475569;
+    }
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 12px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      background: #0284c7;
+      color: white;
+    }
+
+    /* Modal Hóa đơn */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal.active { display: flex; }
+    .receipt-box {
+      background: white;
+      width: 380px;
+      padding: 24px;
+      border-radius: 8px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+      font-family: monospace, monospace;
+    }
+    .receipt-header {
+      text-align: center;
+      border-bottom: 1px dashed #333;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+    }
+    .receipt-line {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+    .receipt-footer {
+      border-top: 1px dashed #333;
+      padding-top: 12px;
+      margin-top: 12px;
+      text-align: center;
+    }
+    @media print {
+      body * { visibility: hidden; }
+      #receiptModal, #receiptModal * { visibility: visible; }
+      #receiptModal { position: absolute; left: 0; top: 0; }
+    }
+  </style>
+</head>
+
+<body style="background: #f8fafc; font-family: system-ui, -apple-system, sans-serif;">
+  <div class="page-container">
+    <div class="nav-bar">
+      <a href="./pos.html" class="nav-brand">GURU POS</a>
+      <div class="nav-links">
+        <a href="./pos.html">🛍️ Máy bán hàng</a>
+        <a href="./dashboard.html">📊 Thống kê</a>
+        <a href="./orders.html" class="active">📋 Đơn hàng</a>
+        <a href="./products.html">📦 Sản phẩm</a>
+        <a href="./inventory.html">🏭 Tồn kho</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>📋 Danh sách đơn hàng đã bán</h2>
+      <table class="orders-table">
+        <thead>
+          <tr>
+            <th>Mã Đơn hàng</th>
+            <th>Khách hàng</th>
+            <th>SĐT</th>
+            <th>Sản phẩm</th>
+            <th>Tổng tiền</th>
+            <th>Trạng thái</th>
+            <th>Thời gian</th>
+            <th>Chi tiết</th>
+          </tr>
+        </thead>
+        <tbody id="ordersList">
+          <tr><td colspan="8" style="text-align:center; padding: 20px;">Đang tải danh sách đơn hàng...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Receipt Modal -->
+  <div class="modal" id="receiptModal">
+    <div class="receipt-box" id="receiptContent">
+      <div class="receipt-header">
+        <h2 style="margin:0;">GURU POS SHOP</h2>
+        <p style="margin:4px 0; font-size:12px;">HÓA ĐƠN BÁN HÀNG</p>
+        <p style="margin:0; font-size:11px;" id="rOrderCode">ORD-12345</p>
+        <p style="margin:0; font-size:11px;" id="rDate">28/08/2026 12:00</p>
+      </div>
+
+      <div style="margin-bottom:10px; font-size:12px;">
+        <div><strong>Khách:</strong> <span id="rCustName">Khách POS</span></div>
+        <div><strong>SĐT:</strong> <span id="rCustPhone">0900000000</span></div>
+      </div>
+
+      <div id="rItemsList" style="border-bottom:1px dashed #333; padding-bottom:10px; margin-bottom:10px;"></div>
+
+      <div class="receipt-line">
+        <span>TỔNG TIỀN:</span>
+        <strong id="rTotalAmount">0đ</strong>
+      </div>
+      <div class="receipt-line" style="font-size:11px;">
+        <span>Thanh toán:</span>
+        <span>Tiền mặt (CASH)</span>
+      </div>
+
+      <div class="receipt-footer">
+        <p style="margin:0; font-size:12px;">Cảm ơn quý khách & Hẹn gặp lại!</p>
+        <div style="display:flex; justify-content:space-between; margin-top:16px;" class="no-print">
+          <button onclick="document.getElementById('receiptModal').classList.remove('active')" style="padding:6px 12px; cursor:pointer;">Đóng</button>
+          <button onclick="window.print()" style="padding:6px 12px; background:#0284c7; color:white; border:none; border-radius:4px; cursor:pointer;">🖨️ In Hóa Đơn</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const money = (n) => Number(n || 0).toLocaleString('vi-VN') + 'đ';
+    let ordersData = [];
+
+    async function loadOrders() {
+      const tbody = document.getElementById('ordersList');
+      try {
+        const res = await fetch('./api/orders');
+        ordersData = await res.json();
+
+        if (!ordersData.length) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:30px; color:#64748b;">Chưa có đơn hàng nào được bán.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = ordersData.map((order, idx) => `
+          <tr>
+            <td><strong>${order.externalOrderId}</strong></td>
+            <td>${order.customerName || 'Khách lẻ'}</td>
+            <td>${order.customerPhone || '-'}</td>
+            <td>
+              <ul class="order-items-list">
+                ${(order.items || []).map(i => `<li>${i.productName} × ${i.quantity}</li>`).join('')}
+              </ul>
+            </td>
+            <td><strong style="color: #d9571c;">${money(order.totalAmount)}</strong></td>
+            <td><span class="badge">${order.status}</span></td>
+            <td style="font-size:12px; color:#64748b;">${new Date(order.createdAt).toLocaleString('vi-VN')}</td>
+            <td><button class="btn-sm" onclick="showReceipt(${idx})">Xem hóa đơn</button></td>
+          </tr>
+        `).join('');
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="8" style="color:red; text-align:center;">Lỗi: ${e.message}</td></tr>`;
+      }
+    }
+
+    function showReceipt(index) {
+      const order = ordersData[index];
+      if (!order) return;
+
+      document.getElementById('rOrderCode').textContent = order.externalOrderId;
+      document.getElementById('rDate').textContent = new Date(order.createdAt).toLocaleString('vi-VN');
+      document.getElementById('rCustName').textContent = order.customerName || 'Khách POS';
+      document.getElementById('rCustPhone').textContent = order.customerPhone || '-';
+
+      const itemsEl = document.getElementById('rItemsList');
+      itemsEl.innerHTML = (order.items || []).map(i => `
+        <div class="receipt-line">
+          <span>${i.productName} x${i.quantity}</span>
+          <span>${money(i.lineTotal)}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('rTotalAmount').textContent = money(order.totalAmount);
+      document.getElementById('receiptModal').classList.add('active');
+    }
+
+    loadOrders();
+  </script>
+</body>
+
+</html>

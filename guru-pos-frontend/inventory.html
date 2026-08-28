@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GURU POS - Quản lý Tồn kho</title>
+  <link rel="stylesheet" href="./style.css" />
+  <style>
+    .page-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .nav-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: white;
+      padding: 14px 24px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+      margin-bottom: 24px;
+    }
+
+    .nav-brand {
+      font-size: 20px;
+      font-weight: 800;
+      color: #d9571c;
+      text-decoration: none;
+    }
+
+    .nav-links a {
+      margin-left: 18px;
+      text-decoration: none;
+      color: #475569;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .nav-links a.active {
+      color: #d9571c;
+      border-bottom: 2px solid #d9571c;
+      padding-bottom: 4px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+      margin-bottom: 24px;
+    }
+
+    .badge-stock {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-weight: bold;
+      font-size: 12px;
+    }
+    .stock-ok { background: #dcfce7; color: #15803d; }
+    .stock-warn { background: #fef9c3; color: #a16207; }
+    .stock-danger { background: #fee2e2; color: #b91c1c; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+    }
+
+    th, td {
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 14px;
+    }
+
+    th {
+      background: #f8fafc;
+      color: #64748b;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+    }
+
+    .btn-primary {
+      background: #d9571c;
+      color: white;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+      width: 100%;
+    }
+  </style>
+</head>
+
+<body style="background: #f8fafc; font-family: system-ui, -apple-system, sans-serif;">
+  <div class="page-container">
+    <div class="nav-bar">
+      <a href="./pos.html" class="nav-brand">GURU POS</a>
+      <div class="nav-links">
+        <a href="./pos.html">🛍️ Máy bán hàng</a>
+        <a href="./dashboard.html">📊 Thống kê</a>
+        <a href="./orders.html">📋 Đơn hàng</a>
+        <a href="./products.html">📦 Sản phẩm</a>
+        <a href="./inventory.html" class="active">🏭 Tồn kho</a>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>🏭 Trạng thái tồn kho sản phẩm</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Sản phẩm</th>
+              <th>SKU</th>
+              <th>Số lượng tồn</th>
+              <th>Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody id="inventoryTable">
+            <tr><td colspan="4">Đang tải dữ liệu tồn kho...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>📥 Nhập bổ sung hàng (Restock)</h2>
+          <form id="restockForm">
+            <div class="form-group">
+              <label>Chọn Sản phẩm *</label>
+              <select id="restockProduct" required></select>
+            </div>
+            <div class="form-group">
+              <label>Số lượng nhập thêm *</label>
+              <input type="number" id="restockQty" required min="1" value="50" />
+            </div>
+            <div class="form-group">
+              <label>Ghi chú nhập kho</label>
+              <input id="restockNote" placeholder="Ví dụ: Nhập hàng đợt 2 từ nhà cung cấp" />
+            </div>
+            <button type="submit" class="btn-primary">Xác nhận nhập kho</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>📜 Lịch sử nhập/xuất kho gần đây</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Sản phẩm</th>
+                <th>Thay đổi</th>
+                <th>Loại</th>
+                <th>Thời gian</th>
+              </tr>
+            </thead>
+            <tbody id="logsTable">
+              <tr><td colspan="4">Đang tải nhật ký...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let productsList = [];
+
+    async function loadInventory() {
+      try {
+        const res = await fetch('./api/inventory');
+        productsList = await res.json();
+
+        // Populate select option
+        const select = document.getElementById('restockProduct');
+        select.innerHTML = productsList.map(p => `<option value="${p.id}">${p.name} (Hiện có: ${p.stock})</option>`).join('');
+
+        // Populate table
+        const tbody = document.getElementById('inventoryTable');
+        tbody.innerHTML = productsList.map(p => {
+          let statusBadge = '<span class="badge-stock stock-ok">Đủ hàng</span>';
+          if (p.stock <= 5) statusBadge = '<span class="badge-stock stock-danger">Nguy cơ hết hàng</span>';
+          else if (p.stock <= 15) statusBadge = '<span class="badge-stock stock-warn">Sắp hết</span>';
+
+          return `
+            <tr>
+              <td><strong>${p.name}</strong></td>
+              <td><code>${p.sku || '-'}</code></td>
+              <td><b style="font-size: 16px;">${p.stock}</b></td>
+              <td>${statusBadge}</td>
+            </tr>
+          `;
+        }).join('');
+      } catch(e) { console.error(e); }
+    }
+
+    async function loadLogs() {
+      try {
+        const res = await fetch('./api/inventory/logs');
+        const logs = await res.json();
+        const tbody = document.getElementById('logsTable');
+        if(!logs.length) {
+          tbody.innerHTML = '<tr><td colspan="4">Chưa có nhật ký nào.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = logs.slice(0, 8).map(l => {
+          const isPlus = l.changeQty > 0;
+          return `
+            <tr>
+              <td>${l.product ? l.product.name : 'SP #' + l.productId}</td>
+              <td><b style="color: ${isPlus ? '#16a34a' : '#dc2626'};">${isPlus ? '+' : ''}${l.changeQty}</b></td>
+              <td><span style="font-size:11px; padding:2px 6px; background:#f1f5f9; border-radius:4px;">${l.type}</span></td>
+              <td style="font-size:12px; color:#64748b;">${new Date(l.createdAt).toLocaleTimeString('vi-VN')}</td>
+            </tr>
+          `;
+        }).join('');
+      } catch(e) { console.error(e); }
+    }
+
+    document.getElementById('restockForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const productId = Number(document.getElementById('restockProduct').value);
+      const changeQty = Number(document.getElementById('restockQty').value);
+      const note = document.getElementById('restockNote').value;
+
+      await fetch('./api/inventory/restock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId, changeQty, note }),
+      });
+
+      alert('Đã nhập bổ sung hàng thành công!');
+      document.getElementById('restockNote').value = '';
+      loadInventory();
+      loadLogs();
+    });
+
+    loadInventory();
+    loadLogs();
+  </script>
+</body>
+
+</html>

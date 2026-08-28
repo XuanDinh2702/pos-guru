@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GURU POS</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+
+<body class="pos-page cgv-pos-page">
+
+  <main class="cgv-pos-main">
+    <span id="posCount" hidden>0 món</span>
+
+    <section class="cgv-register" aria-label="GURU POS">
+      <div class="cgv-screen">
+        <div class="cgv-tabs">
+          <button class="cgv-tab active" type="button">GURU POS</button>
+          <button class="cgv-tab" type="button">Sản phẩm bán hàng</button>
+        </div>
+
+        <div class="cgv-workspace">
+          <aside class="cgv-left-lane" id="featuredProducts"></aside>
+
+          <section class="cgv-product-area">
+            <div class="cgv-product-grid" id="productGrid"></div>
+          </section>
+        </div>
+
+        <div class="cgv-category-strip" id="categoryRow"></div>
+
+        <div class="cgv-action-strip">
+          <a href="./pos.html">Shop</a>
+          <a href="./orders.html">Orders</a>
+          <button type="button" id="quickSearch">Search</button>
+          <button type="button" id="quickClear">Abort</button>
+          <button type="button" id="quickDiscount">Discount</button>
+          <button type="button" id="quickCustomer">Customer</button>
+          <button type="button" id="quickPay">Pay</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="cgv-payment-panel">
+      <div class="cgv-payment-head">
+        <span>Sale Value</span>
+        <strong id="ticketTotal">0đ</strong>
+      </div>
+      <div class="cgv-payment-row">
+        <span>Subtotal</span>
+        <b id="ticketSubtotal">0đ</b>
+      </div>
+      <div class="cgv-payment-row">
+        <span>Discount</span>
+        <b id="discountValue">0đ</b>
+      </div>
+      <section class="cgv-order-area">
+        <div class="cgv-order-title">
+          <strong>Order</strong>
+          <button type="button" id="btnResetCart">Clear</button>
+        </div>
+        <div class="cgv-ticket-items" id="ticketItems"></div>
+      </section>
+      <details class="cgv-customer-form" id="customerDetails">
+        <summary>Customer Info</summary>
+        <label>Họ tên *</label>
+        <input id="custName" placeholder="Nguyễn Văn A" />
+        <label>Số điện thoại *</label>
+        <input id="custPhone" placeholder="0901234567" inputmode="tel" />
+        <label>Địa chỉ giao hàng *</label>
+        <textarea id="custAddress" placeholder="86 Nguyễn Hồng, Gò Vấp, TP.HCM"></textarea>
+        <label>Ghi chú</label>
+        <textarea id="custNote" placeholder="Giao trong giờ hành chính, gọi trước khi đến..."></textarea>
+      </details>
+      <button class="cgv-pay-button" id="btnCheckout" type="button">Accept / Thanh toán</button>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      let PRODUCTS = [
+        { id: 1, name: 'Áo thun basic', price: 150000, emoji: '👕', category: 'Thời trang' },
+        { id: 2, name: 'Quần jean slimfit', price: 450000, emoji: '👖', category: 'Thời trang' },
+        { id: 3, name: 'Giày sneaker trắng', price: 890000, emoji: '👟', category: 'Thời trang' },
+        { id: 4, name: 'Balo laptop', price: 320000, emoji: '🎒', category: 'Phụ kiện' },
+        { id: 5, name: 'Tai nghe bluetooth', price: 590000, emoji: '🎧', category: 'Công nghệ' },
+        { id: 6, name: 'Đồng hồ thể thao', price: 1200000, emoji: '⌚', category: 'Công nghệ' },
+        { id: 7, name: 'Nón lưỡi trai', price: 120000, emoji: '🧢', category: 'Phụ kiện' },
+        { id: 8, name: 'Ví da nam', price: 380000, emoji: '👛', category: 'Phụ kiện' },
+      ];
+      let PRODUCT_IDS = new Set(PRODUCTS.map((p) => String(p.id)));
+      const LS_POS_CART = 'guru_shop_pos_cart';
+      const money = (n) => Number(n || 0).toLocaleString('vi-VN') + 'đ';
+      let activeCategory = 'Tất cả';
+      let discount = 0;
+      let currentSearchKeyword = '';
+
+      async function loadProductsFromBackend() {
+        try {
+          const res = await fetch('./api/products');
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data) && data.length > 0) {
+              PRODUCTS = data;
+              PRODUCT_IDS = new Set(PRODUCTS.map((p) => String(p.id)));
+              renderFeaturedProducts();
+              renderCategories();
+              renderProducts();
+              renderTicket();
+            }
+          }
+        } catch (e) {
+          console.warn('Backend server connection failed, using local products.', e);
+        }
+      }
+
+      function getCart() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(LS_POS_CART)) || {};
+          return Object.fromEntries(Object.entries(saved).filter(([id, qty]) => PRODUCT_IDS.has(id) && Number(qty) > 0));
+        } catch {
+          return {};
+        }
+      }
+      function setCart(cart) {
+        localStorage.setItem(LS_POS_CART, JSON.stringify(cart));
+        renderTicket();
+      }
+      function showToast(msg, type) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.className = 'toast show ' + (type || '');
+        setTimeout(() => { t.className = 'toast ' + (type || ''); }, 3200);
+      }
+      function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+        }[ch]));
+      }
+      function addToCart(id) {
+        const cart = getCart();
+        cart[id] = (cart[id] || 0) + 1;
+        setCart(cart);
+      }
+      function setQty(id, qty) {
+        const cart = getCart();
+        if (qty <= 0) delete cart[id];
+        else cart[id] = qty;
+        setCart(cart);
+      }
+      function currentProducts() {
+        const keyword = currentSearchKeyword.toLowerCase();
+        return PRODUCTS.filter((p) => {
+          const matchCategory = activeCategory === 'Tất cả' || p.category === activeCategory;
+          const matchSearch = !keyword || p.name.toLowerCase().includes(keyword);
+          return matchCategory && matchSearch;
+        });
+      }
+      function productButton(product, index) {
+        return `
+      <button class="cgv-sale-tile ${index % 4 === 0 ? 'warning' : 'pink'}" type="button" data-add="${product.id}">
+        <span class="cgv-item-icon" aria-hidden="true">${product.emoji || '📦'}</span>
+        ${escapeHtml(product.name)}<br><small>${money(product.price)}</small>
+      </button>
+    `;
+      }
+      function bindAddButtons(root) {
+        root.querySelectorAll('[data-add]').forEach((btn) => {
+          btn.addEventListener('click', () => addToCart(Number(btn.getAttribute('data-add'))));
+        });
+      }
+      function renderFeaturedProducts() {
+        const featured = PRODUCTS.slice(0, 4);
+        document.getElementById('featuredProducts').innerHTML = featured.map(productButton).join('<div class="cgv-lane-gap"></div>');
+        bindAddButtons(document.getElementById('featuredProducts'));
+      }
+      function renderCategories() {
+        const categories = ['Tất cả', ...new Set(PRODUCTS.map((p) => typeof p.category === 'string' ? p.category : (p.category?.name || 'Khác')))];
+        document.getElementById('categoryRow').innerHTML = categories.map((cat) => `
+      <button type="button" class="${cat === activeCategory ? 'active' : ''}" data-category="${escapeHtml(cat)}">${escapeHtml(cat)}</button>
+    `).join('');
+        document.querySelectorAll('[data-category]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeCategory = btn.getAttribute('data-category');
+            renderCategories();
+            renderProducts();
+          });
+        });
+      }
+      function renderProducts() {
+        const products = currentProducts();
+        const grid = document.getElementById('productGrid');
+        if (!products.length) {
+          grid.innerHTML = '<div class="cgv-empty">Không tìm thấy sản phẩm phù hợp.</div>';
+          return;
+        }
+        grid.innerHTML = products.map(productButton).join('');
+        bindAddButtons(grid);
+      }
+      function renderTicket() {
+        const cart = getCart();
+        const entries = Object.entries(cart);
+        const itemsEl = document.getElementById('ticketItems');
+        const totalQty = entries.reduce((sum, [, qty]) => sum + Number(qty), 0);
+        document.getElementById('posCount').textContent = `${totalQty} món`;
+
+        if (!entries.length) {
+          itemsEl.innerHTML = '<div class="cgv-empty-order">No item selected</div>';
+          document.getElementById('ticketSubtotal').textContent = '0đ';
+          document.getElementById('ticketTotal').textContent = '0đ';
+          document.getElementById('discountValue').textContent = '0đ';
+          return;
+        }
+
+        let total = 0;
+        itemsEl.innerHTML = entries.map(([id, qty]) => {
+          const product = PRODUCTS.find((p) => String(p.id) === String(id));
+          if (!product) return '';
+          const quantity = Number(qty);
+          const lineTotal = product.price * quantity;
+          total += lineTotal;
+          return `
+        <div class="cgv-ticket-row">
+          <div>
+            <strong>${product.emoji || '📦'} ${escapeHtml(product.name)}</strong>
+            <span>${quantity} × ${money(product.price)}</span>
+          </div>
+          <b>${money(lineTotal)}</b>
+          <div class="cgv-qty">
+            <button type="button" data-dec="${id}">−</button>
+            <span>${quantity}</span>
+            <button type="button" data-inc="${id}">+</button>
+            <button type="button" data-remove="${id}">×</button>
+          </div>
+        </div>
+      `;
+        }).join('');
+
+        const finalTotal = Math.max(0, total - discount);
+        document.getElementById('ticketSubtotal').textContent = money(total);
+        document.getElementById('discountValue').textContent = money(discount);
+        document.getElementById('ticketTotal').textContent = money(finalTotal);
+
+        document.querySelectorAll('[data-inc]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = Number(btn.getAttribute('data-inc'));
+            setQty(id, Number(getCart()[id] || 0) + 1);
+          });
+        });
+        document.querySelectorAll('[data-dec]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = Number(btn.getAttribute('data-dec'));
+            setQty(id, Number(getCart()[id] || 0) - 1);
+          });
+        });
+        document.querySelectorAll('[data-remove]').forEach((btn) => {
+          btn.addEventListener('click', () => setQty(Number(btn.getAttribute('data-remove')), 0));
+        });
+      }
+      function getCheckoutItems() {
+        return Object.entries(getCart()).map(([id, qty]) => {
+          const product = PRODUCTS.find((p) => String(p.id) === String(id));
+          return { productId: product.id, name: product.name, price: product.price, qty: Number(qty) };
+        });
+      }
+      function openCustomerDetails(targetId) {
+        document.getElementById('customerDetails').open = true;
+        if (targetId) document.getElementById(targetId).focus();
+      }
+
+      document.getElementById('btnResetCart').addEventListener('click', () => {
+        discount = 0;
+        setCart({});
+      });
+
+      document.getElementById('quickSearch').addEventListener('click', () => {
+        const keyword = window.prompt("Nhập tên sản phẩm cần tìm:", currentSearchKeyword);
+        if (keyword !== null) {
+          currentSearchKeyword = keyword.trim();
+          renderProducts();
+          if (currentSearchKeyword) showToast(`Đang tìm: "${currentSearchKeyword}"`);
+        }
+      });
+
+      document.getElementById('quickClear').addEventListener('click', () => {
+        discount = 0;
+        setCart({});
+        currentSearchKeyword = '';
+        renderProducts();
+        showToast('Đã hủy giao dịch hiện tại');
+      });
+      document.getElementById('quickDiscount').addEventListener('click', () => {
+        const subtotal = getCheckoutItems().reduce((sum, item) => sum + item.price * item.qty, 0);
+        discount = subtotal ? Math.round(subtotal * 0.1) : 0;
+        renderTicket();
+        showToast('Đã áp dụng discount 10%', 'ok');
+      });
+      document.getElementById('quickCustomer').addEventListener('click', () => openCustomerDetails('custName'));
+      document.getElementById('quickPay').addEventListener('click', () => document.getElementById('btnCheckout').click());
+      document.getElementById('btnCheckout').addEventListener('click', async () => {
+        const items = getCheckoutItems();
+        const customerName = document.getElementById('custName').value.trim() || 'Khách POS';
+        const customerPhone = document.getElementById('custPhone').value.trim() || '0900000000';
+        const customerAddress = document.getElementById('custAddress').value.trim() || 'GURU POS';
+        const note = document.getElementById('custNote').value.trim();
+
+        if (!items.length) return showToast('Vui lòng chọn ít nhất một sản phẩm', 'err');
+
+        const btn = document.getElementById('btnCheckout');
+        btn.disabled = true;
+        btn.textContent = 'Processing...';
+        try {
+          const res = await fetch('./api/checkout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items, customerName, customerPhone, customerAddress, note, discount }),
+          });
+          const body = await res.json();
+          if (!res.ok) {
+            showToast('Thanh toán thất bại: ' + (body.error || body.message || 'Lỗi không rõ'), 'err');
+            return;
+          }
+          discount = 0;
+          setCart({});
+          showToast('Thanh toán thành công! Mã đơn: ' + (body.order?.externalOrderId || body.order?.id), 'ok');
+          setTimeout(() => { window.location.href = './orders.html'; }, 1000);
+        } catch (e) {
+          showToast('Lỗi kết nối tới server shop: ' + e.message, 'err');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Accept / Thanh toán';
+        }
+      });
+
+      renderFeaturedProducts();
+      renderCategories();
+      renderProducts();
+      renderTicket();
+      loadProductsFromBackend();
+    })();
+  </script>
+</body>
+
+</html>
