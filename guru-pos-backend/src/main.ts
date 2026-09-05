@@ -2,6 +2,12 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
 
+// Keep local Prisma and server configuration in .env without adding a runtime dependency.
+const loadEnvFile = (process as typeof process & {
+  loadEnvFile?: (path?: string) => void;
+}).loadEnvFile;
+loadEnvFile?.('.env');
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 

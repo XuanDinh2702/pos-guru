@@ -15,7 +15,7 @@
     "start:prod": "node dist/main",
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",
-    "prisma:seed": "ts-node prisma/seed.ts"
+    "prisma:seed": "node --env-file=.env -r ts-node/register prisma/seed.ts"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"

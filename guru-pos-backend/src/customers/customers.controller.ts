@@ -16,6 +16,16 @@ export class CustomersController {
     return this.customersService.findByPhone(phone);
   }
 
+  @Get('loyalty/by-phone/:phone')
+  findLoyaltyCustomerByPhone(@Param('phone') phone: string) {
+    return this.customersService.findLoyaltyCustomerByPhone(phone);
+  }
+
+  @Post('loyalty/discount-options')
+  findLoyaltyDiscountOptions(@Body() body: { phone: string; items: unknown[]; subtotal: number }) {
+    return this.customersService.findLoyaltyDiscountOptions(body.phone, body.items, body.subtotal);
+  }
+
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.customersService.findOne(id);

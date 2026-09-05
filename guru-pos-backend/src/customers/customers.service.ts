@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadGatewayException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 
@@ -45,6 +45,91 @@ export class CustomersService {
     return this.prisma.customer.findUnique({
       where: { phone },
     });
+  }
+
+  async findLoyaltyCustomerByPhone(phone: string) {
+    const baseUrl = process.env.LOYALTY_API_URL?.replace(/\/$/, '');
+    const integrationKey = process.env.LOYALTY_INTEGRATION_KEY || 'dxfcgvhbkbkugugiygufufguibjkbjhbhb82374923bhbjh';
+    const domain = process.env.LOYALTY_DOMAIN || 'https://pos.gurusolutions.vn/';
+    if (!baseUrl) {
+      throw new ServiceUnavailableException('Loyalty integration is not configured');
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(`${baseUrl}/integrations/integration/users?phone=${encodeURIComponent(phone)}`, {
+        headers: {
+          'x-integration-key': integrationKey,
+          'x-domain': domain,
+          Accept: 'application/json',
+        },
+      });
+    } catch {
+      throw new BadGatewayException('Unable to reach loyalty service');
+    }
+
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new BadGatewayException(payload?.message || 'Loyalty lookup failed');
+    }
+    if (!payload?.found || !payload?.user) return { found: false };
+
+    const user = payload.user;
+    return {
+      found: true,
+      customer: {
+        name: [user.firstName, user.lastName].filter(Boolean).join(' '),
+        phone: user.phone,
+        email: user.email,
+        membershipTier: user.membershipTier?.name || 'Economy',
+      },
+    };
+  }
+
+  async findLoyaltyDiscountOptions(phone: string, items: unknown[], subtotal: number) {
+    const baseUrl = process.env.LOYALTY_API_URL?.replace(/\/$/, '');
+    const integrationKey = process.env.LOYALTY_INTEGRATION_KEY || 'dxfcgvhbkbkugugiygufufguibjkbjhbhb82374923bhbjh';
+    const domain = process.env.LOYALTY_DOMAIN || 'https://pos.gurusolutions.vn/';
+    if (!baseUrl) {
+      throw new ServiceUnavailableException('Loyalty integration is not configured');
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(`${baseUrl}/integrations/integration/orders/promotions/applicable`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-integration-key': integrationKey,
+          'x-domain': domain,
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ phone, items, totalAmount: Number(subtotal || 0) }),
+      });
+    } catch {
+      throw new BadGatewayException('Unable to reach loyalty service');
+    }
+
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new BadGatewayException(payload?.message || 'Unable to load loyalty discounts');
+    }
+    if (payload?.found === false) return { found: false, options: [] };
+
+    return {
+      found: true,
+      tier: payload?.tier || null,
+      options: (payload?.applicablePromotions || []).map((promotion: any) => ({
+        id: promotion.id,
+        name: promotion.name,
+        type: promotion.type,
+        promotionType: promotion.promotionType,
+        value: Number(promotion.value || 0),
+        discountAmount: Number(promotion.discountAmount || 0),
+        isApplicable: promotion.isApplicable !== false,
+        minOrderValue: promotion.minOrderValue ? Number(promotion.minOrderValue) : null,
+      })),
+    };
   }
 
   async upsertCustomer(dto: CreateCustomerDto) {
